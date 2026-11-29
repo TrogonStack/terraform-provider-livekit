@@ -57,7 +57,3 @@ resource "livekit_agent_secret" "openai_key" {
 ```
 
 `value_wo` is write-only: it is read from configuration on create and update, sent to LiveKit Cloud, and never stored in state. Bump `value_wo_version` whenever `value_wo` changes to tell the provider to send the new value.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, test workflow, and release process.
