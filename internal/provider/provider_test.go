@@ -42,8 +42,18 @@ func setupTestClient(t *testing.T, server *httptest.Server) {
 	if err != nil {
 		t.Fatalf("failed to create agent client: %v", err)
 	}
-	testAPIClient = &apiClient{agent: agentClient}
-	t.Cleanup(func() { testAPIClient = nil })
+	injectTestClient(t).agent = agentClient
+}
+
+// injectTestClient returns the package-level testAPIClient, creating it on first
+// use, so a test can inject the CloudAgent client, the Public API client, or both.
+func injectTestClient(t *testing.T) *apiClient {
+	t.Helper()
+	if testAPIClient == nil {
+		testAPIClient = &apiClient{}
+		t.Cleanup(func() { testAPIClient = nil })
+	}
+	return testAPIClient
 }
 
 func TestRequireCLIVersionHeader(t *testing.T) {

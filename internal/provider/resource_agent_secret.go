@@ -97,15 +97,8 @@ The value is not importable. After ` + "`terraform import`" + `, set ` + "`value
 }
 
 func (r *agentSecretResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
-	if req.ProviderData == nil {
-		return
-	}
-	client, ok := req.ProviderData.(*apiClient)
-	if !ok {
-		resp.Diagnostics.AddError("Unexpected Resource Configure Type", fmt.Sprintf("Expected *apiClient, got: %T", req.ProviderData))
-		return
-	}
-	r.client = client
+	r.client = clientFromProviderData(req.ProviderData, &resp.Diagnostics)
+	requireAgentClient(r.client, "livekit_agent_secret", &resp.Diagnostics)
 }
 
 func (r *agentSecretResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
