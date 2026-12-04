@@ -16,6 +16,46 @@ type apiClient struct {
 	agent *lksdk.AgentClient
 	// public calls the LiveKit Cloud Public API, authenticated with a user session token.
 	public *public.Client
+	// agentDeferred and publicDeferred record that a credential for that API is
+	// configured but not known yet (it comes from another resource), so the client
+	// is built once Terraform configures the provider again with known values.
+	agentDeferred  bool
+	publicDeferred bool
+}
+
+const deferredCredentialDetail = " is configured from a value that is not known until apply. " +
+	"Terraform reads it again once that value is known, so plan or apply after the values it depends on exist."
+
+// agentReady reports whether the CloudAgent client can be called, adding a
+// diagnostic when it cannot.
+func (c *apiClient) agentReady(diags *diag.Diagnostics) bool {
+	switch {
+	case c == nil:
+		diags.AddError("Provider Not Configured", "The LiveKit provider has not been configured.")
+	case c.agent != nil:
+		return true
+	case c.agentDeferred:
+		diags.AddError("CloudAgent Credentials Not Known", "url, api_key, or api_secret"+deferredCredentialDetail)
+	default:
+		requireAgentClient(c, "This resource", diags)
+	}
+	return false
+}
+
+// publicReady reports whether the Public API client can be called, adding a
+// diagnostic when it cannot.
+func (c *apiClient) publicReady(diags *diag.Diagnostics) bool {
+	switch {
+	case c == nil:
+		diags.AddError("Provider Not Configured", "The LiveKit provider has not been configured.")
+	case c.public != nil:
+		return true
+	case c.publicDeferred:
+		diags.AddError("Public API Credentials Not Known", "session_token or public_api_url"+deferredCredentialDetail)
+	default:
+		requirePublicClient(c, "This resource", diags)
+	}
+	return false
 }
 
 // clientFromProviderData unwraps the provider data handed to a resource or data
@@ -35,7 +75,7 @@ func clientFromProviderData(providerData any, diags *diag.Diagnostics) *apiClien
 
 // requireAgentClient reports a configuration error when the CloudAgent client is missing.
 func requireAgentClient(client *apiClient, typeName string, diags *diag.Diagnostics) {
-	if client != nil && client.agent == nil {
+	if client != nil && client.agent == nil && !client.agentDeferred {
 		diags.AddError(
 			"Missing CloudAgent Credentials",
 			typeName+" calls the CloudAgent API, which needs url, api_key, and api_secret in the provider "+
@@ -46,7 +86,7 @@ func requireAgentClient(client *apiClient, typeName string, diags *diag.Diagnost
 
 // requirePublicClient reports a configuration error when the Public API client is missing.
 func requirePublicClient(client *apiClient, typeName string, diags *diag.Diagnostics) {
-	if client != nil && client.public == nil {
+	if client != nil && client.public == nil && !client.publicDeferred {
 		diags.AddError(
 			"Missing Public API Credentials",
 			typeName+" calls the LiveKit Cloud Public API, which needs session_token in the provider "+

@@ -111,12 +111,17 @@ The Public API is pre-release (` + "`v0`" + `) and LiveKit may change it before 
 }
 
 // configValue returns the configured value of an attribute, falling back to its
-// environment variable.
-func configValue(v types.String, env string) string {
-	if s := v.ValueString(); s != "" {
-		return s
+// environment variable only when the attribute is absent. An unknown value never
+// falls back: it reports unknown, so a credential computed from another resource
+// is not silently replaced by whatever the environment holds.
+func configValue(v types.String, env string) (value string, unknown bool) {
+	if v.IsUnknown() {
+		return "", true
 	}
-	return os.Getenv(env)
+	if s := v.ValueString(); s != "" {
+		return s, false
+	}
+	return os.Getenv(env), false
 }
 
 func (p *livekitProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
@@ -135,10 +140,11 @@ func (p *livekitProvider) Configure(ctx context.Context, req provider.ConfigureR
 
 	client := &apiClient{}
 
-	url := configValue(data.URL, "LIVEKIT_URL")
-	apiKey := configValue(data.APIKey, "LIVEKIT_API_KEY")
-	apiSecret := configValue(data.APISecret, "LIVEKIT_API_SECRET")
-	if url != "" || apiKey != "" || apiSecret != "" {
+	url, urlUnknown := configValue(data.URL, "LIVEKIT_URL")
+	apiKey, apiKeyUnknown := configValue(data.APIKey, "LIVEKIT_API_KEY")
+	apiSecret, apiSecretUnknown := configValue(data.APISecret, "LIVEKIT_API_SECRET")
+	client.agentDeferred = urlUnknown || apiKeyUnknown || apiSecretUnknown
+	if !client.agentDeferred && (url != "" || apiKey != "" || apiSecret != "") {
 		var missing []string
 		for _, c := range []struct{ value, attr, env string }{
 			{url, "url", "LIVEKIT_URL"},
@@ -162,9 +168,12 @@ func (p *livekitProvider) Configure(ctx context.Context, req provider.ConfigureR
 		client.agent = agentClient
 	}
 
-	if sessionToken := configValue(data.SessionToken, "LIVEKIT_SESSION_TOKEN"); sessionToken != "" {
+	sessionToken, sessionTokenUnknown := configValue(data.SessionToken, "LIVEKIT_SESSION_TOKEN")
+	publicAPIURL, publicAPIURLUnknown := configValue(data.PublicAPIURL, "LIVEKIT_API_URL")
+	client.publicDeferred = sessionTokenUnknown || publicAPIURLUnknown
+	if !client.publicDeferred && sessionToken != "" {
 		publicClient, err := public.New(
-			configValue(data.PublicAPIURL, "LIVEKIT_API_URL"),
+			publicAPIURL,
 			sessionToken,
 			oapi.WithHTTPClient(newPublicAPIDoer()),
 			public.WithClientInfo(public.ClientInfo{Name: "terraform-provider-livekit", Version: p.version}),
@@ -176,7 +185,7 @@ func (p *livekitProvider) Configure(ctx context.Context, req provider.ConfigureR
 		client.public = publicClient
 	}
 
-	if client.agent == nil && client.public == nil {
+	if client.agent == nil && client.public == nil && !client.agentDeferred && !client.publicDeferred {
 		resp.Diagnostics.AddError("Configuration Error",
 			"No LiveKit Cloud credentials are configured. Set url, api_key, and api_secret for the CloudAgent API, "+
 				"session_token for the Public API, or both (or their LIVEKIT_* environment variables).")

@@ -86,6 +86,9 @@ func (r *agentResource) Configure(_ context.Context, req resource.ConfigureReque
 }
 
 func (r *agentResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	if !r.client.agentReady(&resp.Diagnostics) {
+		return
+	}
 	var plan agentResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -124,6 +127,9 @@ func (r *agentResource) Create(ctx context.Context, req resource.CreateRequest, 
 }
 
 func (r *agentResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	if !r.client.agentReady(&resp.Diagnostics) {
+		return
+	}
 	var state agentResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
@@ -146,6 +152,9 @@ func (r *agentResource) Read(ctx context.Context, req resource.ReadRequest, resp
 }
 
 func (r *agentResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	if !r.client.agentReady(&resp.Diagnostics) {
+		return
+	}
 	var plan agentResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -188,6 +197,9 @@ func (r *agentResource) Update(ctx context.Context, req resource.UpdateRequest, 
 }
 
 func (r *agentResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	if !r.client.agentReady(&resp.Diagnostics) {
+		return
+	}
 	var state agentResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {

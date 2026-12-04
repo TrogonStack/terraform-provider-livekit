@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/livekit/protocol/livekit"
 	lksdk "github.com/livekit/server-sdk-go/v2"
@@ -110,5 +111,29 @@ func TestCLIVersionHeaderSent(t *testing.T) {
 
 	if _, err := testAPIClient.agent.ListAgents(t.Context(), &livekit.ListAgentsRequest{}); err != nil {
 		t.Fatalf("expected request with the CLI version header to succeed, got: %v", err)
+	}
+}
+
+func TestConfigValue(t *testing.T) {
+	t.Setenv("LIVEKIT_TEST_VALUE", "from-env")
+
+	cases := []struct {
+		name        string
+		in          types.String
+		wantValue   string
+		wantUnknown bool
+	}{
+		{"configured value wins", types.StringValue("from-config"), "from-config", false},
+		{"null falls back to the environment", types.StringNull(), "from-env", false},
+		{"empty falls back to the environment", types.StringValue(""), "from-env", false},
+		{"unknown never falls back", types.StringUnknown(), "", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			value, unknown := configValue(tc.in, "LIVEKIT_TEST_VALUE")
+			if value != tc.wantValue || unknown != tc.wantUnknown {
+				t.Fatalf("configValue() = (%q, %v), want (%q, %v)", value, unknown, tc.wantValue, tc.wantUnknown)
+			}
+		})
 	}
 }

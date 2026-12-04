@@ -452,3 +452,92 @@ data "livekit_projects" "all" {}
 		},
 	})
 }
+
+// An unknown session_token (computed from another resource) must not fall back to
+// LIVEKIT_SESSION_TOKEN: a data source read during plan would otherwise run as the
+// identity in the environment instead of the one the configuration names.
+func TestAccProvider_UnknownSessionTokenDoesNotUseEnvironment(t *testing.T) {
+	clearLiveKitEnv(t)
+	_, server := newPublicTestServer(t)
+	t.Setenv("LIVEKIT_SESSION_TOKEN", testSessionToken)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(`
+resource "terraform_data" "token" {
+  input = %q
+}
+
+provider "livekit" {
+  session_token  = terraform_data.token.output
+  public_api_url = %q
+}
+
+data "livekit_projects" "all" {}
+`, testSessionToken, server.URL),
+				ExpectError: regexp.MustCompile(`Public API Credentials Not Known`),
+			},
+		},
+	})
+}
+
+// An unknown session_token must not fail planning on its own: the resource plans
+// without calling the API, and apply configures the provider with the known value.
+func TestAccProvider_UnknownSessionTokenPlansAndApplies(t *testing.T) {
+	clearLiveKitEnv(t)
+	_, server := newPublicTestServer(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(`
+resource "terraform_data" "token" {
+  input = %q
+}
+
+provider "livekit" {
+  session_token  = terraform_data.token.output
+  public_api_url = %q
+}
+
+resource "livekit_project" "test" {
+  name = "from-unknown-token"
+}
+`, testSessionToken, server.URL),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("livekit_project.test", tfjsonpath.New("name"), knownvalue.StringExact("from-unknown-token")),
+				},
+			},
+		},
+	})
+}
+
+func TestAccProject_EmptyNameAndSubdomainAreRejected(t *testing.T) {
+	setupPublicTestServer(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testPublicProviderConfig + `
+resource "livekit_project" "test" {
+  name = ""
+}
+`,
+				ExpectError: regexp.MustCompile(`(?s)name.*length must be at least 1`),
+			},
+			{
+				Config: testPublicProviderConfig + `
+resource "livekit_project" "test" {
+  name      = "voice-lab"
+  subdomain = ""
+}
+`,
+				ExpectError: regexp.MustCompile(`(?s)subdomain.*length must be at least 1`),
+			},
+		},
+	})
+}

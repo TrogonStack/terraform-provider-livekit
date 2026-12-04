@@ -56,6 +56,9 @@ func (d *projectDataSource) Configure(_ context.Context, req datasource.Configur
 }
 
 func (d *projectDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
+	if !d.client.publicReady(&resp.Diagnostics) {
+		return
+	}
 	var config projectModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
 	if resp.Diagnostics.HasError() {
@@ -108,6 +111,9 @@ func (d *projectsDataSource) Configure(_ context.Context, req datasource.Configu
 }
 
 func (d *projectsDataSource) Read(ctx context.Context, _ datasource.ReadRequest, resp *datasource.ReadResponse) {
+	if !d.client.publicReady(&resp.Diagnostics) {
+		return
+	}
 	projects, err := d.client.public.ListProjects(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError("Error listing projects", err.Error())
