@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/livekit/livekit-cli/v2/pkg/public"
 	"github.com/twitchtv/twirp"
 )
 
@@ -14,6 +15,21 @@ func TestIsNotFound(t *testing.T) {
 		err  error
 		want bool
 	}{
+		{
+			name: "public api not found",
+			err:  &public.APIError{Status: 404, Code: 5, Message: "project not found"},
+			want: true,
+		},
+		{
+			name: "wrapped public api not found",
+			err:  fmt.Errorf("wrapped: %w", &public.APIError{Status: 404, Code: 5, Message: "project not found"}),
+			want: true,
+		},
+		{
+			name: "public api permission denied",
+			err:  &public.APIError{Status: 403, Code: 7, Message: "permission denied"},
+			want: false,
+		},
 		{
 			name: "twirp not found",
 			err:  twirp.NewError(twirp.NotFound, "agent not found"),

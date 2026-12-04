@@ -4,6 +4,9 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -92,5 +95,53 @@ func TestRetryPolicy_CancelledContext_DoesNotRetry(t *testing.T) {
 	}
 	if retry {
 		t.Error("expected no retry on cancelled context")
+	}
+}
+
+func TestRejectedOnlyRetryPolicy(t *testing.T) {
+	cases := []struct {
+		name  string
+		resp  *http.Response
+		err   error
+		retry bool
+	}{
+		{name: "429", resp: &http.Response{StatusCode: 429}, retry: true},
+		{name: "500", resp: &http.Response{StatusCode: 500}},
+		{name: "502", resp: &http.Response{StatusCode: 502}},
+		{name: "200", resp: &http.Response{StatusCode: 200}},
+		{name: "connection error", err: io.ErrUnexpectedEOF},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			retry, err := rejectedOnlyRetryPolicy(context.Background(), tc.resp, tc.err)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if retry != tc.retry {
+				t.Errorf("expected retry=%v, got %v", tc.retry, retry)
+			}
+		})
+	}
+}
+
+func TestPublicAPIDoer_PostIsNotRetriedOnServerError(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(server.Close)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL, strings.NewReader("{}"))
+	if err != nil {
+		t.Fatalf("failed to build request: %v", err)
+	}
+	resp, err := newPublicAPIDoer().Do(req)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	_ = resp.Body.Close()
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("expected a POST answered with 500 to be sent once, got %d attempts", got)
 	}
 }

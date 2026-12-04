@@ -2,7 +2,7 @@
 
 Always use `/claude-md-improver` when updating this file.
 
-Terraform provider for managing LiveKit Cloud agents and their secrets through the CloudAgent API.
+Terraform provider for managing LiveKit Cloud agents and their secrets through the CloudAgent API, and LiveKit Cloud projects through the Public API.
 
 - **Module**: `github.com/TrogonStack/terraform-provider-livekit`
 - **Package**: `internal/provider/` (single flat package, all resources here)
@@ -22,10 +22,10 @@ Single test:
 go test ./internal/provider/ -v -run TestAccAgent
 ```
 
-Runtime credentials the provider itself needs (not required to run the test suite, which never calls a real API):
+Runtime credentials the provider itself needs (not required to run the test suite, which never calls a real API). Each set is optional on its own; a resource fails in Configure when its own set is missing:
 
-- `LIVEKIT_URL`: the LiveKit Cloud project URL
-- `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`: the API key pair used to sign the admin JWT for every CloudAgent call
+- `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`: the project URL and API key pair used to sign the admin JWT for every CloudAgent call. All three or none.
+- `LIVEKIT_SESSION_TOKEN`: a user session token from `lk cloud auth --user-auth` for the Public API (about 30 days, not refreshed). `LIVEKIT_API_URL` overrides the base URL.
 
 ## Skills
 
@@ -34,8 +34,11 @@ Always load `terraform-provider-dev` when working on a resource or data source.
 ## Architecture
 
 - File naming: `resource_<name>.go`, `resource_<name>_test.go`, `data_source_<name>.go`
-- Provider client: `*apiClient` wraps `*lksdk.AgentClient` (`github.com/livekit/server-sdk-go/v2`), which signs an agent-admin JWT and dials the CloudAgent Twirp service
-- Auth: API key/secret pair, signed into a JWT carrying an agent admin grant
+- Provider client: `*apiClient` holds one client per API, each nil when its credentials are absent:
+  - `agent`: `*lksdk.AgentClient` (`github.com/livekit/server-sdk-go/v2`), which signs an agent-admin JWT from the API key pair and dials the CloudAgent Twirp service. `livekit_agent`, `livekit_agent_secret`.
+  - `public`: `*public.Client` from `github.com/livekit/livekit-cli/v2/pkg/public` (the CLI's generated OpenAPI client), authenticated with a bearer session token. `livekit_project`, `data.livekit_project`, `data.livekit_projects`. The Public API is pre-v1 (`v0`).
+- Configure: use `clientFromProviderData` plus `requireAgentClient` or `requirePublicClient` so a missing credential set is a clear diagnostic
+- `go.mod` mirrors server-sdk-go's `replace` directives for LiveKit's pion forks; move them whenever server-sdk-go is bumped
 - New resources must be registered in `provider.go` `Resources()` / `DataSources()`
 
 ## Conventions
@@ -46,18 +49,20 @@ Use the same terminology as the CloudAgent API. `livekit_agent` maps to `AgentIn
 
 ### Not-found handling
 
-Twirp reports a missing agent or secret as an error with code `twirp.NotFound`, never as an empty success response. Detect it with the shared `isNotFound(err)` helper in `errors.go`, which unwraps with `errors.As` into the `twirp.Error` interface rather than a type assertion, since a wrapped error would otherwise fail a direct type check.
+Twirp reports a missing agent or secret as an error with code `twirp.NotFound`, never as an empty success response. The Public API reports a missing project as HTTP 404 with gRPC code 5, surfaced as `*public.APIError`. Detect both with the shared `isNotFound(err)` helper in `errors.go`, which unwraps with `errors.As` rather than a type assertion, since a wrapped error would otherwise fail a direct type check.
 
 - **Read**: call `resp.State.RemoveResource(ctx)` and return (resource was deleted externally)
 - **Delete**: return without error (idempotent)
 
 ### Testing
 
-Tests use an in-memory fake of the generated `livekit.CloudAgent` Twirp service, never real API calls:
+Tests use in-memory fakes, never real API calls. For the CloudAgent Twirp service:
 
 - `fake_cloud_agent_test.go`: `fakeCloudAgent` implements the full `CloudAgent` interface; the RPCs the provider actually calls are backed by mutex-guarded maps, the rest return `twirp.Unimplemented`
 - `setupTestServer()`: wraps the fake in `livekit.NewCloudAgentServer(fake)` and serves it from an `httptest.Server`
-- `setupTestClient()`: points a real `lksdk.AgentClient` at that server (via `LK_AGENTS_URL`) and injects it as `testAPIClient`, bypassing provider configuration entirely
+- `setupTestClient()`: points a real `lksdk.AgentClient` at that server (via `LK_AGENTS_URL`) and injects it as `testAPIClient.agent`, bypassing provider configuration entirely
+
+For the Public API, `fake_public_api_test.go` serves the project REST endpoints from `fakePublicAPI`. It is strict on purpose: it requires the bearer token, rejects unknown JSON fields, omits false booleans and empty lists like proto3 JSON, and pages lists two at a time. `setupPublicTestServer()` injects `testAPIClient.public`; `newPublicTestServer()` does not, for tests that run the real provider configuration.
 
 ### Context propagation
 
@@ -69,7 +74,7 @@ Every `apiClient.agent` method takes `ctx` as its first argument and threads it 
 
 ### Retry
 
-Automatic retry on 429 and 5xx except 501. No configuration attribute: the transport in `retry.go` is fixed, since there is no per-request quota signal on this API worth special-casing.
+Automatic retry on 429 and 5xx except 501. No configuration attribute: the transport in `retry.go` is fixed, since there is no per-request quota signal on these APIs worth special-casing. Public API POST requests retry only on 429, because `CreateProject` is not idempotent and a retried transport error or 5xx could create a second project.
 
 ## Benchmarking
 

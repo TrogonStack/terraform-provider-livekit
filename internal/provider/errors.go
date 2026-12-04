@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/livekit/livekit-cli/v2/pkg/public"
 	"github.com/twitchtv/twirp"
 )
 
@@ -15,7 +16,12 @@ var notFoundInternalMessages = []string{
 	"could not be found",
 }
 
+// isNotFound reports whether err says the target no longer exists, for both the
+// CloudAgent Twirp service and the Public API (an HTTP 404 carrying gRPC code 5).
 func isNotFound(err error) bool {
+	if public.IsNotFound(err) {
+		return true
+	}
 	var twerr twirp.Error
 	if !errors.As(err, &twerr) {
 		return false
