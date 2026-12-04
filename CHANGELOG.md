@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/TrogonStack/terraform-provider-livekit/compare/v0.1.0...v0.2.0) (2026-12-04)
+
+
+### Features
+
+* manage LiveKit Cloud projects through the Public API ([#14](https://github.com/TrogonStack/terraform-provider-livekit/issues/14)) ([78669bf](https://github.com/TrogonStack/terraform-provider-livekit/commit/78669bf9086cf6e1620073d878039df9b5d24dca))
+
+
+### Bug Fixes
+
+* **ci:** give the Releaser key step its project ([#4](https://github.com/TrogonStack/terraform-provider-livekit/issues/4)) ([123c3ef](https://github.com/TrogonStack/terraform-provider-livekit/commit/123c3ef03d0c75bc398332043e63b3be32c4c336))
+
 ## 0.1.0 (2026-09-23)
 
 
