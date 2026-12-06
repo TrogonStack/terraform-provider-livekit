@@ -54,8 +54,6 @@ jobs:
         uses: TrogonStack/github-actions/actions/release-please@62073c3e95d3e11ab8334b543622137e3075b8b6 # release-please@v0.3.0
         with:
           token: ${{ steps.releaser.outputs.token }}
-          # The provider has already published its initial release.
-          require-initial-version: false
 
   goreleaser:
     needs: release-please
