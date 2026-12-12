@@ -80,6 +80,18 @@ Every `apiClient.agent` method takes `ctx` as its first argument and threads it 
 
 Automatic retry on 429 and 5xx except 501. No configuration attribute: the transport in `retry.go` is fixed, since there is no per-request quota signal on these APIs worth special-casing. Public API POST requests retry only on 429, because `CreateProject`, `GenerateKey`, and `CreateWebhook` are not idempotent and a retried transport error or 5xx could create a second project, key, or webhook.
 
+## API reference
+
+Read the LiveKit Cloud API reference before you add or change a Public API resource. It documents each request, field, default, and error code. The generated client does not show these rules.
+
+- Overview and authentication: https://docs.livekit.io/reference/api/
+- Projects: https://docs.livekit.io/reference/api/projects/
+- API keys: https://docs.livekit.io/reference/api/projects/keys/
+- Webhooks: https://docs.livekit.io/reference/api/projects/webhooks/
+- The `lk` commands for the same operations: https://docs.livekit.io/reference/developer-tools/livekit-cli/projects/
+
+The Public API types come from `github.com/livekit/livekit-cli/v2/pkg/public`. When the reference and that client disagree, the client is what the provider sends, so record the difference here.
+
 ## Benchmarking
 
 When designing resources or solving implementation questions, reference [`livekit/livekit-cli`](https://github.com/livekit/livekit-cli) for prior art on how the CloudAgent API is called, particularly `cmd/lk/agent.go`, which covers agent creation, secret listing and updates, and the fields the CLI chooses to display versus keep hidden (it never prints a secret's `value`, only its name and timestamps).

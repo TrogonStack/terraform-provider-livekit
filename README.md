@@ -30,7 +30,7 @@ provider "livekit" {
 
 Every attribute falls back to its environment variable when unset in configuration. Configure only the credentials for the resources you use: `url`, `api_key`, and `api_secret` go together, and `session_token` stands alone. A resource whose credentials are missing fails with a diagnostic.
 
-The session token acts as your user, lasts about 30 days, and is not refreshed, so a long-lived pipeline must replace it before it expires. The Public API is pre-release (`v0`) and may change before `v1`.
+The session token acts as your user, lasts about 30 days, and is not refreshed, so a long-lived pipeline must replace it before it expires. The Public API is pre-release (`v0`) and may change before `v1`. Its reference is at https://docs.livekit.io/reference/api/.
 
 ## Resources
 
