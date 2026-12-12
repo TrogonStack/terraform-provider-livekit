@@ -49,6 +49,7 @@ resource "livekit_project" "voice" {
 - `require_explicit_dispatch` (Boolean) True rejects an agent server that registers without an explicit agent name. LiveKit Cloud picks the default when unset.
 - `subdomain` (String) The project subdomain, which forms `url`. LiveKit Cloud generates one from `name` when unset.
 - `user_data_region` (String) The region where the project stores session analytics and agent observability data. It can only be chosen when the project is created. Changing it replaces the project. LiveKit Cloud uses its default region when unset.
+- `workspace_id` (String) The workspace that holds the project (`wo_...`). Changing it replaces the project. When unset, LiveKit Cloud creates a new workspace named after the project.
 
 ### Read-Only
 
@@ -56,7 +57,6 @@ resource "livekit_project" "voice" {
 - `creator_id` (String) The user who created the project.
 - `id` (String) The unique ID of this resource.
 - `url` (String) The LiveKit server URL of the project (`wss://...`), derived from `subdomain`.
-- `workspace_id` (String) The workspace that holds the project (`wo_...`). LiveKit Cloud creates a workspace named after the project when the project is created.
 
 ## Import
 
