@@ -80,10 +80,15 @@ func (r *projectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		},
 		"workspace_id": schema.StringAttribute{
-			Computed: true,
-			MarkdownDescription: projectAttributeDescriptions["workspace_id"] + " LiveKit Cloud creates a workspace " +
-				"named after the project when the project is created.",
-			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			Optional:   true,
+			Computed:   true,
+			Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
+			MarkdownDescription: projectAttributeDescriptions["workspace_id"] + " Changing it replaces the project. " +
+				"When unset, LiveKit Cloud creates a new workspace named after the project.",
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.RequiresReplaceIfConfigured(),
+				stringplanmodifier.UseStateForUnknown(),
+			},
 		},
 		"user_data_region": schema.StringAttribute{
 			Optional:            true,
@@ -142,7 +147,15 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	project, err := r.client.public.CreateProject(ctx, settings)
+	var (
+		project *oapi.LivekitPublicapiProjectsV1Project
+		err     error
+	)
+	if workspaceID := knownString(plan.WorkspaceId); workspaceID != nil {
+		project, err = r.client.public.CreateWorkspaceProject(ctx, *workspaceID, settings)
+	} else {
+		project, err = r.client.public.CreateProject(ctx, settings)
+	}
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating project", err.Error())
 		return

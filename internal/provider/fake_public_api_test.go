@@ -51,6 +51,7 @@ func (f *fakePublicAPI) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v0/projects", f.listProjects)
 	mux.HandleFunc("POST /v0/projects", f.createProject)
+	mux.HandleFunc("POST /v0/workspaces/{workspaceId}/projects", f.createWorkspaceProject)
 	mux.HandleFunc("GET /v0/projects/{id}", f.getProject)
 	mux.HandleFunc("PATCH /v0/projects/{id}", f.updateProject)
 	mux.HandleFunc("DELETE /v0/projects/{id}", f.deleteProject)
@@ -79,6 +80,14 @@ func (f *fakePublicAPI) seed(name string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	p := f.newProjectLocked(oapi.LivekitPublicapiProjectsV1CreateProjectRequest{Name: &name})
+	return *p.Id
+}
+
+// seedInWorkspace adds a project to an existing workspace, as if it had been created elsewhere.
+func (f *fakePublicAPI) seedInWorkspace(name, workspaceID string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p := f.newProjectLocked(oapi.LivekitPublicapiProjectsV1CreateProjectRequest{Name: &name, WorkspaceId: &workspaceID})
 	return *p.Id
 }
 
@@ -156,6 +165,10 @@ func (f *fakePublicAPI) newProjectLocked(req oapi.LivekitPublicapiProjectsV1Crea
 	if subdomain == "" {
 		subdomain = strings.ToLower(strings.ReplaceAll(deref(req.Name), " ", "-")) + "-" + strconv.Itoa(f.nextID)
 	}
+	workspaceID := deref(req.WorkspaceId)
+	if workspaceID == "" {
+		workspaceID = fmt.Sprintf("wo_%04d", f.nextID)
+	}
 	region := deref(req.UserDataRegion)
 	if region == "" {
 		region = "us"
@@ -177,7 +190,7 @@ func (f *fakePublicAPI) newProjectLocked(req oapi.LivekitPublicapiProjectsV1Crea
 		Name:                             req.Name,
 		Subdomain:                        &subdomain,
 		Url:                              ptrTo("wss://" + subdomain + ".livekit.cloud"),
-		WorkspaceId:                      ptrTo(fmt.Sprintf("wo_%04d", f.nextID)),
+		WorkspaceId:                      &workspaceID,
 		CreatorId:                        ptrTo("usr_test"),
 		CreatedAt:                        ptrTo(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)),
 		UserDataRegion:                   &region,
@@ -235,6 +248,26 @@ func (f *fakePublicAPI) createProject(w http.ResponseWriter, r *http.Request) {
 	if !decodeStrict(w, r, &req) {
 		return
 	}
+	f.create(w, req)
+}
+
+// createWorkspaceProject puts the project in the workspace of the path, which
+// the body may repeat but not contradict.
+func (f *fakePublicAPI) createWorkspaceProject(w http.ResponseWriter, r *http.Request) {
+	var req oapi.WorkspaceServiceCreateProjectJSONRequestBody
+	if !decodeStrict(w, r, &req) {
+		return
+	}
+	workspaceID := r.PathValue("workspaceId")
+	if body := deref(req.WorkspaceId); body != "" && body != workspaceID {
+		writeStatus(w, http.StatusBadRequest, grpcInvalidArgument, "workspaceId does not match the path")
+		return
+	}
+	req.WorkspaceId = &workspaceID
+	f.create(w, req)
+}
+
+func (f *fakePublicAPI) create(w http.ResponseWriter, req oapi.LivekitPublicapiProjectsV1CreateProjectRequest) {
 	if deref(req.Name) == "" {
 		writeStatus(w, http.StatusBadRequest, grpcInvalidArgument, "name is required")
 		return

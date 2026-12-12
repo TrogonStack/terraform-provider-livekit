@@ -67,6 +67,116 @@ resource "livekit_project" "test" {
 			},
 		},
 	})
+
+	if got := fake.requestCount("POST /v0/workspaces/{workspaceId}/projects"); got != 0 {
+		t.Fatalf("expected no workspace-scoped create without workspace_id, got %d", got)
+	}
+}
+
+func TestAccProject_CreateInExistingWorkspace(t *testing.T) {
+	fake, _ := setupPublicTestServer(t)
+	var firstID string
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testPublicProviderConfig + `
+resource "livekit_project" "test" {
+  name         = "shared"
+  workspace_id = "wo_existing"
+}
+`,
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("livekit_project.test", tfjsonpath.New("workspace_id"), knownvalue.StringExact("wo_existing")),
+				},
+				Check: func(s *terraform.State) error {
+					firstID = s.RootModule().Resources["livekit_project.test"].Primary.ID
+					if got := deref(fake.get(firstID).WorkspaceId); got != "wo_existing" {
+						return fmt.Errorf("expected the project in workspace wo_existing, got %q", got)
+					}
+					return nil
+				},
+			},
+			{
+				// An unset workspace_id keeps the workspace the project is in.
+				Config: testPublicProviderConfig + `
+resource "livekit_project" "test" {
+  name = "shared"
+}
+`,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+			},
+			{
+				Config: testPublicProviderConfig + `
+resource "livekit_project" "test" {
+  name         = "shared"
+  workspace_id = "wo_other"
+}
+`,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction("livekit_project.test", plancheck.ResourceActionDestroyBeforeCreate)},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("livekit_project.test", tfjsonpath.New("workspace_id"), knownvalue.StringExact("wo_other")),
+				},
+				Check: func(s *terraform.State) error {
+					if fake.get(firstID) != nil {
+						return fmt.Errorf("expected project %s to be replaced", firstID)
+					}
+					return nil
+				},
+			},
+		},
+	})
+
+	if got := fake.requestCount("POST /v0/workspaces/{workspaceId}/projects"); got != 2 {
+		t.Fatalf("expected 2 workspace-scoped creates, got %d", got)
+	}
+	if got := fake.requestCount("POST /v0/projects"); got != 0 {
+		t.Fatalf("expected no create outside a workspace, got %d", got)
+	}
+}
+
+func TestAccProject_ImportWithWorkspaceIdHasNoDiff(t *testing.T) {
+	fake, _ := setupPublicTestServer(t)
+	seeded := fake.seedInWorkspace("imported", "wo_existing")
+	config := testPublicProviderConfig + `
+resource "livekit_project" "test" {
+  name         = "imported"
+  workspace_id = "wo_existing"
+}
+`
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:             config,
+				ResourceName:       "livekit_project.test",
+				ImportState:        true,
+				ImportStateId:      seeded,
+				ImportStatePersist: true,
+				ImportStateCheck: func(states []*terraform.InstanceState) error {
+					if len(states) != 1 {
+						return fmt.Errorf("expected 1 imported resource, got %d", len(states))
+					}
+					if got := states[0].Attributes["workspace_id"]; got != "wo_existing" {
+						return fmt.Errorf("expected workspace_id wo_existing from the API, got %q", got)
+					}
+					return nil
+				},
+			},
+			{
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+			},
+		},
+	})
 }
 
 func TestAccProject_UpdateInPlace(t *testing.T) {
