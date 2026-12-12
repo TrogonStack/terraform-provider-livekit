@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/TrogonStack/terraform-provider-livekit/compare/v0.2.0...v0.3.0) (2026-12-12)
+
+
+### Features
+
+* create a project in an existing workspace ([#20](https://github.com/TrogonStack/terraform-provider-livekit/issues/20)) ([ce00b73](https://github.com/TrogonStack/terraform-provider-livekit/commit/ce00b733e2ed44790d9514b04462c014b0421599))
+
 ## [0.2.0](https://github.com/TrogonStack/terraform-provider-livekit/compare/v0.1.0...v0.2.0) (2026-12-04)
 
 
