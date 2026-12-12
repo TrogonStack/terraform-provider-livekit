@@ -308,6 +308,41 @@ func TestAccAPIKey_RevokedOutsideTerraformIsRegenerated(t *testing.T) {
 	})
 }
 
+func TestAccAPIKey_MissingSecretKeepsKeyForReplacement(t *testing.T) {
+	fake, _ := setupPublicTestServer(t)
+	projectID := fake.seed("no-secret")
+	config := apiKeyConfig(projectID, "")
+	fake.omitGeneratedSecret = true
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             checkAPIKeysDestroyed(fake),
+		Steps: []resource.TestStep{
+			{
+				Config:      config,
+				ExpectError: regexp.MustCompile(`missing secret for API key APItest0001`),
+			},
+			{
+				PreConfig: func() { fake.omitGeneratedSecret = false },
+				Config:    config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction("livekit_api_key.test", plancheck.ResourceActionDestroyBeforeCreate)},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("livekit_api_key.test", tfjsonpath.New("id"), knownvalue.StringExact("APItest0002")),
+					statecheck.ExpectKnownValue("livekit_api_key.test", tfjsonpath.New("secret"), knownvalue.StringExact("secret0002")),
+				},
+				Check: func(*terraform.State) error {
+					if fake.key(projectID, "APItest0001") != nil {
+						return fmt.Errorf("expected the key without a secret to be revoked")
+					}
+					return nil
+				},
+			},
+		},
+	})
+}
+
 func TestAPIKey_DeleteOfRevokedKeySucceeds(t *testing.T) {
 	fake, _ := setupPublicTestServer(t)
 	projectID := fake.seed("gone")

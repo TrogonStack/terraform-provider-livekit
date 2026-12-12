@@ -43,6 +43,8 @@ type fakePublicAPI struct {
 	nextKeyNumber int
 	nextWebhookID int
 	pageSize      int
+	// omitGeneratedSecret makes GenerateKey answer without a secret.
+	omitGeneratedSecret bool
 	// requests counts requests by "METHOD /path pattern".
 	requests map[string]int
 }
@@ -537,6 +539,10 @@ func (f *fakePublicAPI) generateKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key, secret := f.newKeyLocked(projectID, deref(req.Description), deref(req.IsServiceAccount), "")
+	if f.omitGeneratedSecret {
+		writeJSON(w, oapi.LivekitPublicapiProjectsV1GenerateKeyResponse{ApiKey: key.ApiKey})
+		return
+	}
 	writeJSON(w, oapi.LivekitPublicapiProjectsV1GenerateKeyResponse{ApiKey: key.ApiKey, Secret: &secret})
 }
 

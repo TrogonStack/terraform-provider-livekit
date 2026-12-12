@@ -124,14 +124,18 @@ func (r *apiKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 	apiKey := deref(generated.ApiKey)
-	if apiKey == "" || deref(generated.Secret) == "" {
-		resp.Diagnostics.AddError("Error generating API key", "unexpected response from server: missing API key or secret")
+	if apiKey == "" {
+		resp.Diagnostics.AddError("Error generating API key", "unexpected response from server: missing API key")
 		return
 	}
+	secret := deref(generated.Secret)
 
 	plan.Id = types.StringValue(apiKey)
 	plan.ApiKey = types.StringValue(apiKey)
-	plan.Secret = types.StringValue(deref(generated.Secret))
+	plan.Secret = types.StringNull()
+	if secret != "" {
+		plan.Secret = types.StringValue(secret)
+	}
 
 	// Save the secret before anything else can fail: it is never returned again, and
 	// a later error then leaves the key tainted in state instead of orphaned.
@@ -146,6 +150,10 @@ func (r *apiKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 		CreatedAt:      types.StringNull(),
 	})...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+	if secret == "" {
+		resp.Diagnostics.AddError("Error generating API key", "unexpected response from server: missing secret for API key "+apiKey+". The key is saved as tainted, so the next apply revokes it and generates a new one.")
 		return
 	}
 
