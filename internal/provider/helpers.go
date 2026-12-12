@@ -31,3 +31,13 @@ func parseAgentSecretImportID(raw string) (agentSecretImportID, error) {
 	}
 	return agentSecretImportID{AgentID: parts[0], Name: parts[1]}, nil
 }
+
+// parseProjectScopedImportID splits an import ID of the form <project_id>/<child>,
+// where child names the attribute shown in the error, such as api_key.
+func parseProjectScopedImportID(raw, child string) (projectID, childID string, err error) {
+	parts := strings.SplitN(raw, "/", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" || strings.Contains(parts[1], "/") {
+		return "", "", fmt.Errorf("expected import ID in the format <project_id>/<%s>, got: %q", child, raw)
+	}
+	return parts[0], parts[1], nil
+}

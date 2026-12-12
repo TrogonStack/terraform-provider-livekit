@@ -12,7 +12,7 @@ provider "livekit" {
   api_key    = "APIxxxxxxxx"
   api_secret = "secretxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 
-  # Public API: livekit_project and the project data sources.
+  # Public API: livekit_project, livekit_api_key, livekit_webhook, and the project data sources.
   # Get a token with `lk cloud auth --user-auth`.
   session_token = var.livekit_session_token
 }

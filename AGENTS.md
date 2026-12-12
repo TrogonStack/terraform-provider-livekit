@@ -2,7 +2,7 @@
 
 Always use `/claude-md-improver` when updating this file.
 
-Terraform provider for managing LiveKit Cloud agents and their secrets through the CloudAgent API, and LiveKit Cloud projects through the Public API.
+Terraform provider for managing LiveKit Cloud agents and their secrets through the CloudAgent API, and LiveKit Cloud projects, API keys, and webhooks through the Public API.
 
 - **Module**: `github.com/TrogonStack/terraform-provider-livekit`
 - **Package**: `internal/provider/` (single flat package, all resources here)
@@ -36,7 +36,7 @@ Always load `terraform-provider-dev` when working on a resource or data source.
 - File naming: `resource_<name>.go`, `resource_<name>_test.go`, `data_source_<name>.go`
 - Provider client: `*apiClient` holds one client per API, each nil when its credentials are absent:
   - `agent`: `*lksdk.AgentClient` (`github.com/livekit/server-sdk-go/v2`), which signs an agent-admin JWT from the API key pair and dials the CloudAgent Twirp service. `livekit_agent`, `livekit_agent_secret`.
-  - `public`: `*public.Client` from `github.com/livekit/livekit-cli/v2/pkg/public` (the CLI's generated OpenAPI client), authenticated with a bearer session token. `livekit_project`, `data.livekit_project`, `data.livekit_projects`. The Public API is pre-v1 (`v0`).
+  - `public`: `*public.Client` from `github.com/livekit/livekit-cli/v2/pkg/public` (the CLI's generated OpenAPI client), authenticated with a bearer session token. `livekit_project`, `livekit_api_key`, `livekit_webhook`, `data.livekit_project`, `data.livekit_projects`. The Public API is pre-v1 (`v0`).
 - Configure: use `clientFromProviderData` plus `requireAgentClient` or `requirePublicClient` so a missing credential set is a clear diagnostic
 - `go.mod` mirrors server-sdk-go's `replace` directives for LiveKit's pion forks; move them whenever server-sdk-go is bumped
 - New resources must be registered in `provider.go` `Resources()` / `DataSources()`
@@ -62,7 +62,7 @@ Tests use in-memory fakes, never real API calls. For the CloudAgent Twirp servic
 - `setupTestServer()`: wraps the fake in `livekit.NewCloudAgentServer(fake)` and serves it from an `httptest.Server`
 - `setupTestClient()`: points a real `lksdk.AgentClient` at that server (via `LK_AGENTS_URL`) and injects it as `testAPIClient.agent`, bypassing provider configuration entirely
 
-For the Public API, `fake_public_api_test.go` serves the project REST endpoints from `fakePublicAPI`. It is strict on purpose: it requires the bearer token, rejects unknown JSON fields, omits false booleans and empty lists like proto3 JSON, and pages lists two at a time. `setupPublicTestServer()` injects `testAPIClient.public`; `newPublicTestServer()` does not, for tests that run the real provider configuration.
+For the Public API, `fake_public_api_test.go` serves the project, API key, and webhook REST endpoints from `fakePublicAPI`. It is strict on purpose: it requires the bearer token, rejects unknown JSON fields and query parameters, omits false booleans, empty strings, and empty lists like proto3 JSON, and pages project and key lists two at a time (webhook lists are not paged, as in the real API). `deleteWithState` calls a resource `Delete` directly, since a test step refreshes first and drops a missing resource before Delete runs. `setupPublicTestServer()` injects `testAPIClient.public`; `newPublicTestServer()` does not, for tests that run the real provider configuration.
 
 ### Context propagation
 
@@ -72,9 +72,13 @@ Every `apiClient.agent` method takes `ctx` as its first argument and threads it 
 
 `livekit_agent_secret.value_wo` is a write-only argument: read from `req.Config`, never `req.Plan`, and never written back to state. It is paired with `value_wo_version` (a plain `Int64`) so that bumping the version is what tells the provider to send a new value; the value itself is never diffed.
 
+### API key secrets and list-based reads
+
+`livekit_api_key.secret` is the one secret the provider keeps in state, because the API returns it only from `GenerateKey`. It is computed, Sensitive, and kept with `UseStateForUnknown`. Read never writes it, since `ListKeys` never returns a secret, and an imported key has a null secret. Keys and webhooks have no single-item GET, so Read lists them (keys with `IncludeAgentKeys` and no owner filter, so service account keys appear) and a missing entry is treated like a not-found error.
+
 ### Retry
 
-Automatic retry on 429 and 5xx except 501. No configuration attribute: the transport in `retry.go` is fixed, since there is no per-request quota signal on these APIs worth special-casing. Public API POST requests retry only on 429, because `CreateProject` is not idempotent and a retried transport error or 5xx could create a second project.
+Automatic retry on 429 and 5xx except 501. No configuration attribute: the transport in `retry.go` is fixed, since there is no per-request quota signal on these APIs worth special-casing. Public API POST requests retry only on 429, because `CreateProject`, `GenerateKey`, and `CreateWebhook` are not idempotent and a retried transport error or 5xx could create a second project, key, or webhook.
 
 ## Benchmarking
 

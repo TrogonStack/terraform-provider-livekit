@@ -8,6 +8,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/livekit/livekit-cli/v2/pkg/public"
+	"github.com/livekit/livekit-cli/v2/pkg/public/oapi"
 )
 
 func TestRetryPolicy_429_Retries(t *testing.T) {
@@ -143,5 +146,41 @@ func TestPublicAPIDoer_PostIsNotRetriedOnServerError(t *testing.T) {
 	_ = resp.Body.Close()
 	if got := calls.Load(); got != 1 {
 		t.Fatalf("expected a POST answered with 500 to be sent once, got %d attempts", got)
+	}
+}
+
+// GenerateKey and CreateWebhook are POST requests that are not idempotent: a
+// retried 5xx could leave a second key or webhook behind.
+func TestPublicAPIDoer_CreateCallsAreNotRetriedOnServerError(t *testing.T) {
+	cases := map[string]func(ctx context.Context, client *public.Client) error{
+		"GenerateKey": func(ctx context.Context, client *public.Client) error {
+			_, err := client.GenerateKey(ctx, "p_test", "", false)
+			return err
+		},
+		"CreateWebhook": func(ctx context.Context, client *public.Client) error {
+			_, err := client.CreateWebhook(ctx, "p_test", oapi.ProjectServiceCreateWebhookJSONRequestBody{Url: ptrTo("https://example.com")})
+			return err
+		},
+	}
+	for name, call := range cases {
+		t.Run(name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				w.WriteHeader(http.StatusInternalServerError)
+			}))
+			t.Cleanup(server.Close)
+
+			client, err := public.New(server.URL, testSessionToken, oapi.WithHTTPClient(newPublicAPIDoer()))
+			if err != nil {
+				t.Fatalf("failed to create public API client: %v", err)
+			}
+			if err := call(t.Context(), client); err == nil {
+				t.Fatal("expected the 500 to surface as an error")
+			}
+			if got := calls.Load(); got != 1 {
+				t.Fatalf("expected one attempt, got %d", got)
+			}
+		})
 	}
 }

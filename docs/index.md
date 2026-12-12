@@ -11,7 +11,8 @@ description: |-
   an agent admin grant. Generate a key pair from the LiveKit Cloud dashboard under
   Settings > API Keys. url, api_key, and api_secret must be set together.
   Public API
-  livekit_project and the project data sources call the LiveKit Cloud Public API,
+  livekit_project, livekit_api_key, livekit_webhook, and the project data
+  sources call the LiveKit Cloud Public API,
   authenticated with a user session token rather than a project key pair. Get one
   with lk cloud auth --user-auth. The token acts as you, lasts about 30 days,
   and is not refreshed, so a long-lived pipeline must replace it before it expires.
@@ -42,7 +43,8 @@ Settings > API Keys. `url`, `api_key`, and `api_secret` must be set together.
 
 ## Public API
 
-`livekit_project` and the project data sources call the LiveKit Cloud Public API,
+`livekit_project`, `livekit_api_key`, `livekit_webhook`, and the project data
+sources call the LiveKit Cloud Public API,
 authenticated with a user session token rather than a project key pair. Get one
 with `lk cloud auth --user-auth`. The token acts as you, lasts about 30 days,
 and is not refreshed, so a long-lived pipeline must replace it before it expires.
@@ -75,7 +77,7 @@ provider "livekit" {
   api_key    = "APIxxxxxxxx"
   api_secret = "secretxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 
-  # Public API: livekit_project and the project data sources.
+  # Public API: livekit_project, livekit_api_key, livekit_webhook, and the project data sources.
   # Get a token with `lk cloud auth --user-auth`.
   session_token = var.livekit_session_token
 }

@@ -68,7 +68,8 @@ Settings > API Keys. ` + "`url`" + `, ` + "`api_key`" + `, and ` + "`api_secret`
 
 ## Public API
 
-` + "`livekit_project`" + ` and the project data sources call the LiveKit Cloud Public API,
+` + "`livekit_project`" + `, ` + "`livekit_api_key`" + `, ` + "`livekit_webhook`" + `, and the project data
+sources call the LiveKit Cloud Public API,
 authenticated with a user session token rather than a project key pair. Get one
 with ` + "`lk cloud auth --user-auth`" + `. The token acts as you, lasts about 30 days,
 and is not refreshed, so a long-lived pipeline must replace it before it expires.
@@ -200,7 +201,9 @@ func (p *livekitProvider) Resources(ctx context.Context) []func() resource.Resou
 	return []func() resource.Resource{
 		newAgent,
 		newAgentSecret,
+		newAPIKey,
 		newProject,
+		newWebhook,
 	}
 }
 

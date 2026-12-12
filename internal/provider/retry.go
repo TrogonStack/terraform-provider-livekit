@@ -49,8 +49,9 @@ func rejectedOnlyRetryPolicy(ctx context.Context, resp *http.Response, err error
 }
 
 // publicAPIDoer sends Public API requests through a retrying client chosen by
-// method. CreateProject is a POST that is not idempotent (a retry without a
-// subdomain creates a second project), so POST requests only retry on 429.
+// method. CreateProject, GenerateKey, and CreateWebhook are POST requests that are
+// not idempotent (a retry could create a second project, key, or webhook), so
+// POST requests only retry on 429.
 type publicAPIDoer struct {
 	idempotent    *http.Client
 	nonIdempotent *http.Client

@@ -1,6 +1,6 @@
 # terraform-provider-livekit
 
-**A Terraform provider that manages LiveKit Cloud agents and projects as code.** It covers the CloudAgent API and the projects of the LiveKit Cloud Public API behind a single provider configuration.
+**A Terraform provider that manages LiveKit Cloud agents and projects as code.** It covers the CloudAgent API and the projects, API keys, and webhooks of the LiveKit Cloud Public API behind a single provider configuration.
 
 **The provider turns agent deployment into declarative resources.** An agent's deployment regions and its per-agent secrets both become Terraform resources with full create, read, update, delete, and import support. Authentication runs through a LiveKit API key and secret, which the provider uses to sign an admin-scoped JWT for every request, so no separate credential store is involved.
 
@@ -39,6 +39,8 @@ The session token acts as your user, lasts about 30 days, and is not refreshed, 
 | `livekit_agent`         | Resource    | CloudAgent |
 | `livekit_agent_secret`  | Resource    | CloudAgent |
 | `livekit_project`       | Resource    | Public API |
+| `livekit_api_key`       | Resource    | Public API |
+| `livekit_webhook`       | Resource    | Public API |
 | `livekit_project`       | Data source | Public API |
 | `livekit_projects`      | Data source | Public API |
 
