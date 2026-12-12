@@ -1,6 +1,6 @@
 # terraform-provider-livekit
 
-**A Terraform provider that manages LiveKit Cloud agents and projects as code.** It covers the CloudAgent API and the projects of the LiveKit Cloud Public API behind a single provider configuration.
+**A Terraform provider that manages LiveKit Cloud agents and projects as code.** It covers the CloudAgent API and the projects, API keys, and webhooks of the LiveKit Cloud Public API behind a single provider configuration.
 
 **The provider turns agent deployment into declarative resources.** An agent's deployment regions and its per-agent secrets both become Terraform resources with full create, read, update, delete, and import support. Authentication runs through a LiveKit API key and secret, which the provider uses to sign an admin-scoped JWT for every request, so no separate credential store is involved.
 
@@ -30,7 +30,7 @@ provider "livekit" {
 
 Every attribute falls back to its environment variable when unset in configuration. Configure only the credentials for the resources you use: `url`, `api_key`, and `api_secret` go together, and `session_token` stands alone. A resource whose credentials are missing fails with a diagnostic.
 
-The session token acts as your user, lasts about 30 days, and is not refreshed, so a long-lived pipeline must replace it before it expires. The Public API is pre-release (`v0`) and may change before `v1`.
+The session token acts as your user, lasts about 30 days, and is not refreshed, so a long-lived pipeline must replace it before it expires. The Public API is pre-release (`v0`) and may change before `v1`. Its reference is at https://docs.livekit.io/reference/api/.
 
 ## Resources
 
@@ -39,6 +39,8 @@ The session token acts as your user, lasts about 30 days, and is not refreshed, 
 | `livekit_agent`         | Resource    | CloudAgent |
 | `livekit_agent_secret`  | Resource    | CloudAgent |
 | `livekit_project`       | Resource    | Public API |
+| `livekit_api_key`       | Resource    | Public API |
+| `livekit_webhook`       | Resource    | Public API |
 | `livekit_project`       | Data source | Public API |
 | `livekit_projects`      | Data source | Public API |
 
