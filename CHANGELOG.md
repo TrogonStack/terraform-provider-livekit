@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/TrogonStack/terraform-provider-livekit/compare/v0.3.0...v0.4.0) (2026-12-12)
+
+
+### Features
+
+* manage API keys and webhooks ([#22](https://github.com/TrogonStack/terraform-provider-livekit/issues/22)) ([8194e3b](https://github.com/TrogonStack/terraform-provider-livekit/commit/8194e3bb83699a82456a84191d3f6d741c7cb1b4))
+
 ## [0.3.0](https://github.com/TrogonStack/terraform-provider-livekit/compare/v0.2.0...v0.3.0) (2026-12-12)
 
 
